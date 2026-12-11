@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulte seus números</title>
+<style>
+  :root { --g:#0f8a5f; --bg:#f4f7f5; --tx:#1b2420; --mut:#6b7a73; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--tx); }
+  main { max-width:640px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--mut); margin:0 0 24px; font-size:.95rem; }
+  form { display:flex; gap:8px; }
+  input { flex:1; padding:14px; font-size:1rem; border:1px solid #cfd8d3; border-radius:10px; }
+  button { padding:14px 18px; font-size:1rem; border:0; border-radius:10px; background:var(--g); color:#fff; cursor:pointer; }
+  .card { background:#fff; border-radius:12px; padding:16px; margin-top:16px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .list button { display:block; width:100%; text-align:left; background:#fff; color:var(--tx); border:1px solid #e1e8e4; margin-top:8px; }
+  .list button:hover { border-color:var(--g); }
+  .nums { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .nums span { font-family:ui-monospace,monospace; background:#e6f4ee; color:var(--g); padding:6px 10px; border-radius:8px; font-weight:600; }
+  .muted { color:var(--mut); font-size:.9rem; }
+  .back { background:none; color:var(--g); padding:0; margin-bottom:8px; font-size:.9rem; }
+  footer { margin-top:32px; color:var(--mut); font-size:.8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Consulte seus números</h1>
+  <p class="sub">Digite seu nome completo ou só o primeiro nome.</p>
+  <form id="f">
+    <input id="q" placeholder="Ex.: Maria" autocomplete="off" autofocus>
+    <button>Buscar</button>
+  </form>
+  <div id="out"></div>
+  <footer id="upd"></footer>
+</main>
+<script>
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let buyers = [], last = [];
+const out = document.getElementById('out');
+
+fetch('data.json', {cache:'no-store'}).then(r => r.json()).then(d => {
+  buyers = d.buyers.map(b => ({...b, k: norm(b.name)}));
+  if (d.title) document.getElementById('title').textContent = d.title;
+  document.getElementById('upd').textContent =
+    `Atualizado em ${new Date(d.updatedAt).toLocaleString('pt-BR')} · ${buyers.length} compradores`;
+}).catch(() => out.innerHTML = '<div class="card">Não foi possível carregar os dados.</div>');
+
+function show(b, withBack) {
+  out.innerHTML = `<div class="card">
+    ${withBack ? '<button class="back" id="bk">← voltar à lista</button>' : ''}
+    <strong>${esc(b.name)}</strong>
+    <div class="muted">${b.numbers.length} número(s)</div>
+    <div class="nums">${b.numbers.map(n => `<span>${esc(n)}</span>`).join('')}</div></div>`;
+  if (withBack) document.getElementById('bk').onclick = () => list(last);
+}
+
+function list(rs) {
+  last = rs;
+  out.innerHTML = `<div class="card list"><div class="muted">${rs.length} nomes encontrados — escolha o seu:</div>
+    ${rs.map((b,i) => `<button data-i="${i}">${esc(b.name)}</button>`).join('')}</div>`;
+  out.querySelectorAll('[data-i]').forEach(el => el.onclick = () => show(rs[el.dataset.i], true));
+}
+
+document.getElementById('f').onsubmit = e => {
+  e.preventDefault();
+  const q = norm(document.getElementById('q').value);
+  if (q.length < 2) { out.innerHTML = '<div class="card">Digite ao menos 2 letras.</div>'; return; }
+  const exact = buyers.filter(b => b.k === q);
+  // casa nomes que começam com o termo, ou que contenham todas as palavras digitadas
+  const words = q.split(' ');
+  const rs = exact.length ? exact : buyers.filter(b => b.k.startsWith(q) || words.every(w => b.k.split(' ').some(p => p.startsWith(w))));
+  if (!rs.length) out.innerHTML = '<div class="card">Nenhum comprador encontrado com esse nome.</div>';
+  else if (rs.length === 1) show(rs[0], false);
+  else list(rs);
+};
+</script>
+</body>
+</html>
