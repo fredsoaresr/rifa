@@ -55,7 +55,7 @@ function nameOf(o) {
 }
 
 function numbersOf(o) {
-  const raw = pick(o, 'tickets', 'numbers', 'ticketNumbers', 'ticket_numbers', 'quotas') || [];
+  const raw = pick(o, 'ticket_identifiers', 'ticketIdentifiers', 'tickets', 'numbers', 'ticketNumbers', 'ticket_numbers', 'quotas') || [];
   return raw.map(t => {
     const v = typeof t === 'object' ? pick(t, 'identifier', 'number', 'ticketNumber', 'ticket_number', 'value') : t;
     return v == null ? null : String(v);
@@ -69,13 +69,21 @@ function isPaid(o) {
 
 const first = await getPage(1);
 const last = lastPageOf(first);
-const orders = [...itemsOf(first)];
-for (let p = 2; p <= last; p++) orders.push(...itemsOf(await getPage(p)));
+const all = [...itemsOf(first)];
+for (let p = 2; p <= last; p++) all.push(...itemsOf(await getPage(p)));
+
+// Garante que só entram pedidos desta rifa
+const raffleOf = o => pick(o, 'raffle_id', 'raffleId') ?? o.raffle?.id;
+const orders = all.filter(o => raffleOf(o) == null || String(raffleOf(o)) === RAFFLE_ID);
 
 if (process.env.DEBUG) {
   const o = orders[0] || {};
   console.log('Chaves do 1º pedido:', Object.keys(o));
-  console.log('Status encontrados:', [...new Set(orders.map(x => x.status))]);
+  console.log('Páginas:', last, '| pedidos recebidos:', all.length, '| desta rifa:', orders.length);
+  const count = (arr, f) => arr.reduce((m, x) => (m[f(x)] = (m[f(x)] || 0) + 1, m), {});
+  console.log('Pedidos por rifa:', count(all, x => String(raffleOf(x))));
+  console.log('Status:', count(orders, x => x.status));
+  console.log('Exemplo de números:', numbersOf(o).slice(0, 5), '| tipo de tickets:', typeof (o.tickets || [])[0]);
 }
 
 // Agrupa por nome (case/acento-insensível), unindo números de vários pedidos
@@ -87,7 +95,8 @@ for (const o of orders) {
   const name = nameOf(o);
   const nums = numbersOf(o);
   if (!name || !nums.length) continue;
-  const k = key(name);
+  const pid = pick(o, 'participant_id', 'participantId') ?? o.participant?.id;
+  const k = pid != null ? `id:${pid}` : key(name);
   if (!map.has(k)) map.set(k, { name, numbers: new Set() });
   nums.forEach(n => map.get(k).numbers.add(n));
 }
@@ -103,5 +112,6 @@ await writeFile('site/data.json', JSON.stringify({
   buyers,
 }));
 
-console.log(`${orders.length} pedidos lidos (${skipped} não pagos ignorados) → ${buyers.length} compradores.`);
+const totalNums = buyers.reduce((s, b) => s + b.numbers.length, 0);
+console.log(`${orders.length} pedidos lidos (${skipped} não pagos ignorados) → ${buyers.length} compradores, ${totalNums} números.`);
 if (!buyers.length) console.log('Nenhum comprador encontrado — rode com DEBUG=1 para ver a estrutura dos pedidos.');
