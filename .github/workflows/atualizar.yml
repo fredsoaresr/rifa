@@ -34,6 +34,7 @@ jobs:
           RAFFLE_ID: ${{ vars.RAFFLE_ID }}
           RAFFLE_TITLE: ${{ vars.RAFFLE_TITLE }}
           DEBUG: ${{ vars.DEBUG }}
+          TOTAL_NUMBERS: ${{ vars.TOTAL_NUMBERS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
