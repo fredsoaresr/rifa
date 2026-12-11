@@ -90,8 +90,16 @@ if (process.env.DEBUG) {
 const key = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const map = new Map();
 let skipped = 0;
+const reserved = new Set();
 for (const o of orders) {
-  if (!isPaid(o)) { skipped++; continue; }
+  if (!isPaid(o)) {
+    skipped++;
+    const st = String(o.status || '').toLowerCase();
+    const exp = pick(o, 'expires_at', 'expiresAt');
+    if (/pend|await|wait|reserv|open|created/.test(st) && (!exp || new Date(exp) > new Date()))
+      numbersOf(o).forEach(n => reserved.add(n));
+    continue;
+  }
   const name = nameOf(o);
   const nums = numbersOf(o);
   if (!name || !nums.length) continue;
@@ -105,13 +113,22 @@ const buyers = [...map.values()]
   .map(b => ({ name: b.name, numbers: [...b.numbers].sort((a, c) => Number(a) - Number(c) || a.localeCompare(c)) }))
   .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 
+// Total de números da rifa: variável TOTAL_NUMBERS ou dados da rifa no próprio pedido
+const raffle = orders.find(o => o.raffle && typeof o.raffle === 'object')?.raffle || {};
+if (process.env.DEBUG) console.log('Chaves da rifa:', Object.keys(raffle));
+const total = Number(process.env.TOTAL_NUMBERS) || Number(pick(raffle,
+  'total_tickets', 'totalTickets', 'ticket_quantity', 'ticketQuantity', 'tickets_count', 'ticketsCount',
+  'quantity', 'total_numbers', 'totalNumbers', 'max_tickets', 'maxTickets', 'number_count', 'numbers_count')) || null;
+const soldCount = buyers.reduce((s, b) => s + b.numbers.length, 0);
+const priceCents = Number(pick(raffle, 'ticket_price_cents', 'ticketPriceCents', 'price_cents', 'priceCents')) || null;
+
 await mkdir('site', { recursive: true });
 await writeFile('site/data.json', JSON.stringify({
   title: TITLE,
   updatedAt: new Date().toISOString(),
+  stats: { total, sold: soldCount, reserved: reserved.size, priceCents },
   buyers,
 }));
 
-const totalNums = buyers.reduce((s, b) => s + b.numbers.length, 0);
-console.log(`${orders.length} pedidos lidos (${skipped} não pagos ignorados) → ${buyers.length} compradores, ${totalNums} números.`);
+console.log(`${orders.length} pedidos lidos (${skipped} não pagos ignorados) → ${buyers.length} compradores, ${soldCount} números vendidos, ${reserved.size} reservados, total da rifa: ${total ?? 'desconhecido (defina TOTAL_NUMBERS)'}.`);
 if (!buyers.length) console.log('Nenhum comprador encontrado — rode com DEBUG=1 para ver a estrutura dos pedidos.');
