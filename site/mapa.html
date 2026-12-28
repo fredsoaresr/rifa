@@ -28,6 +28,7 @@
   .n.sold { background:#fff; border-color:#9fd3bd; color:var(--g); cursor:pointer; }
   .n.sold:hover { border-color:var(--g); }
   .n.has { background:var(--g); border-color:var(--g); color:#fff; }
+  .n.sold.has { cursor:not-allowed; }
   .n.has .num { font-size:.6rem; opacity:.8; }
   .n .ini { font:700 .95rem system-ui,sans-serif; letter-spacing:.5px; line-height:1; }
   .n.sel { outline:3px solid var(--sel); outline-offset:-1px; }
@@ -65,7 +66,7 @@
   <header>
     <div>
       <h1 id="title">Mapa dos números</h1>
-      <p class="sub">Toque nos números vendidos para selecionar e atribua o atleta responsável. · <a href="./">Consultar meus números</a></p>
+      <p class="sub">Toque nos números vendidos sem atleta para selecionar e atribua o atleta responsável. Depois de atribuído, o número fica travado. · <a href="./">Consultar meus números</a></p>
     </div>
   </header>
 
@@ -103,7 +104,6 @@
     <span id="selInfo"></span>
     <select id="athlete" aria-label="Atleta responsável"><option value="">Selecione o atleta…</option></select>
     <button class="btn" id="save">Atribuir</button>
-    <button class="btn ghost" id="remove">Remover atleta</button>
     <button class="btn ghost" id="clear">Limpar seleção</button>
   </div>
 </div>
@@ -171,8 +171,8 @@ function buildGrid() {
   g.addEventListener('click', e => {
     const el = e.target.closest('.n'); if (!el || !sold.has(el.dataset.n)) return;
     const n = el.dataset.n;
+    if (assign[n]) { toast(`Nº ${n} já está com ${assign[n]}`, true); return; }
     selected.has(n) ? selected.delete(n) : selected.add(n);
-    if (selected.size === 1 && roster.includes(assign[n])) $('athlete').value = assign[n];
     render();
   });
   g.addEventListener('mousemove', e => {
@@ -189,6 +189,7 @@ function buildGrid() {
 const pct = c => (c / goal * 100).toLocaleString('pt-BR', {maximumFractionDigits: 1});
 
 function render() {
+  for (const n of selected) if (assign[n]) selected.delete(n); // travados não ficam na seleção
   for (const el of $('grid').children) {
     const n = el.dataset.n, isSold = sold.has(n), a = isSold ? assign[n] : null;
     let cls = 'n' + (isSold ? ' sold' : '') + (a ? ' has' : '') + (selected.has(n) ? ' sel' : '');
@@ -212,7 +213,7 @@ function render() {
   // barra de seleção
   $('bar').classList.toggle('show', selected.size > 0);
   $('selInfo').textContent = `${selected.size} número(s) selecionado(s)`;
-  $('save').disabled = $('remove').disabled = !workerUrl;
+  $('save').disabled = !workerUrl;
 }
 
 $('athList').addEventListener('click', e => {
@@ -230,7 +231,7 @@ $('clear').onclick = () => { selected.clear(); render(); };
 async function send(athlete) {
   if (!selected.size) return;
   const numbers = [...selected];
-  $('save').disabled = $('remove').disabled = true;
+  $('save').disabled = true;
   try {
     const r = await fetch(workerUrl.replace(/\/$/, '') + '/atribuir', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ numbers, athlete }),
@@ -238,18 +239,15 @@ async function send(athlete) {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Erro ao salvar');
     assign = j.assignments || {};
-    selected.clear(); if (athlete) $('athlete').value = '';
-    toast(athlete ? `${numbers.length} número(s) atribuídos a ${athlete}` : `Atleta removido de ${numbers.length} número(s)`);
-  } catch (e) { toast(e.message, true); }
+    selected.clear(); $('athlete').value = '';
+    toast(`${numbers.length} número(s) atribuídos a ${athlete}`);
+  } catch (e) { toast(e.message, true); await loadAssignments(); }
   render();
 }
 $('save').onclick = () => {
   const a = $('athlete').value;
   if (!a) { toast('Selecione o atleta', true); $('athlete').focus(); return; }
   send(a);
-};
-$('remove').onclick = () => {
-  if (confirm(`Remover o atleta de ${selected.size} número(s)?`)) send('');
 };
 
 init().catch(() => toast('Não foi possível carregar os dados', true));

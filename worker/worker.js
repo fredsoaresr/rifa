@@ -9,7 +9,7 @@
 //
 // Rotas:
 //   GET  /atletas   → { assignments: { "001": "Nome do Atleta", ... }, updatedAt }
-//   POST /atribuir  { numbers: ["001","002"], athlete: "Nome" }  (athlete vazio = remover)
+//   POST /atribuir  { numbers: ["001","002"], athlete: "Nome" }  (número que já tem atleta é recusado)
 
 const FILE = 'data/atletas.json';
 const BRANCH = 'main';
@@ -73,7 +73,8 @@ async function assign(req, env) {
   if (!numbers.length) return json({ error: 'Selecione ao menos um número' }, env, 400);
   if (numbers.length > MAX_NUMBERS) return json({ error: `Máximo de ${MAX_NUMBERS} números por vez` }, env, 400);
 
-  if (athlete && !(await roster(env)).has(athlete)) return json({ error: 'Atleta não está na lista' }, env, 400);
+  if (!athlete) return json({ error: 'Selecione o atleta' }, env, 400);
+  if (!(await roster(env)).has(athlete)) return json({ error: 'Atleta não está na lista' }, env, 400);
 
   const sold = await soldNumbers(env);
   const notSold = numbers.filter(n => !sold.has(n));
@@ -83,12 +84,12 @@ async function assign(req, env) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data, sha } = await load(env);
     const a = data.assignments || {};
-    numbers.forEach(n => { if (athlete) a[n] = athlete; else delete a[n]; });
+    const taken = numbers.filter(n => a[n]);
+    if (taken.length) return json({ error: `Já têm atleta: ${taken.slice(0, 10).map(n => `${n} (${a[n]})`).join(', ')}` }, env, 409);
+    numbers.forEach(n => { a[n] = athlete; });
     const sorted = Object.fromEntries(Object.entries(a).sort(([x], [y]) => Number(x) - Number(y) || x.localeCompare(y)));
     const out = { updatedAt: new Date().toISOString(), assignments: sorted };
-    const msg = athlete
-      ? `Atleta ${athlete}: ${numbers.length} número(s) (${numbers.slice(0, 5).join(', ')}${numbers.length > 5 ? '…' : ''})`
-      : `Remove atleta de ${numbers.length} número(s)`;
+    const msg = `Atleta ${athlete}: ${numbers.length} número(s) (${numbers.slice(0, 5).join(', ')}${numbers.length > 5 ? '…' : ''})`;
     const r = await gh(env, FILE, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
