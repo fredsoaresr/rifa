@@ -56,6 +56,13 @@ async function soldNumbers(env) {
   return new Set(d.buyers.flatMap(b => b.numbers.map(String)));
 }
 
+// Lista oficial de atletas, publicada ao lado do data.json
+async function roster(env) {
+  const r = await fetch(`${new URL('lista.json', env.DATA_URL)}?t=${Date.now()}`, { cf: { cacheTtl: 30 } });
+  if (!r.ok) throw new Error('Não foi possível ler a lista de atletas');
+  return new Set((await r.json()).athletes);
+}
+
 const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 
 async function assign(req, env) {
@@ -65,6 +72,8 @@ async function assign(req, env) {
   const numbers = [...new Set((Array.isArray(body.numbers) ? body.numbers : []).map(String))];
   if (!numbers.length) return json({ error: 'Selecione ao menos um número' }, env, 400);
   if (numbers.length > MAX_NUMBERS) return json({ error: `Máximo de ${MAX_NUMBERS} números por vez` }, env, 400);
+
+  if (athlete && !(await roster(env)).has(athlete)) return json({ error: 'Atleta não está na lista' }, env, 400);
 
   const sold = await soldNumbers(env);
   const notSold = numbers.filter(n => !sold.has(n));

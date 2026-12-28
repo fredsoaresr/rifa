@@ -42,6 +42,7 @@ Mostra todos os números da rifa; nos **vendidos** qualquer pessoa pode selecion
 
 - As atribuições ficam em `data/atletas.json` neste repositório (cada alteração vira um commit, então dá para ver o histórico e desfazer).
 - A página não grava direto no GitHub: ela chama um **Cloudflare Worker** (`worker/worker.js`) que guarda o token do GitHub em segredo e só aceita números vendidos.
+- A lista de atletas e a meta de números por atleta (30) ficam em `site/lista.json`; o Worker só aceita nomes dessa lista.
 
 ### Configuração
 1. Token do GitHub: Settings → Developer settings → Fine-grained tokens → acesso só a `fredsoaresr/rifa`, permissão **Contents: Read and write**.
