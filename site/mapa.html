@@ -121,7 +121,7 @@ function initials(name) {
   return (p.length === 1 ? p[0].slice(0, 2) : p[0][0] + p[p.length - 1][0]).toUpperCase();
 }
 
-let total = 875, digits = 3, sold = new Map(), assign = {}, workerUrl = '', filter = 'all', highlight = null, roster = [], goal = 30;
+let total = 875, digits = 3, sold = new Map(), assign = {}, workerUrl = '', filter = 'all', highlight = null, roster = [], goal = 35;
 const selected = new Set();
 
 function toast(msg, err) {
@@ -147,7 +147,7 @@ async function init() {
   total = cfg.totalNumbers || data.stats?.total || 875;
   if (data.title) $('title').textContent = data.title + ' — mapa';
   for (const b of data.buyers) for (const n of b.numbers) { sold.set(String(n), b.name); digits = Math.max(digits, String(n).length); }
-  goal = lista.goal || 30;
+  goal = lista.goal || 35;
   roster = [...lista.athletes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   $('goalInfo').textContent = `(meta: ${goal} números cada)`;
   $('athlete').innerHTML += roster.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
