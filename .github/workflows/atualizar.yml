@@ -2,10 +2,12 @@ name: Atualizar e publicar consulta
 
 on:
   schedule:
-    - cron: '*/5 * * * *'   # a cada 15 minutos
+    - cron: '*/5 * * * *'    # a cada 5 minutos
   workflow_dispatch:          # botão "Run workflow"
   push:
     branches: [main]
+    paths-ignore:
+      - 'data/**'             # gravações de atletas não precisam republicar o site
 
 permissions:
   contents: read
@@ -34,6 +36,13 @@ jobs:
           RAFFLE_ID: ${{ vars.RAFFLE_ID }}
           RAFFLE_TITLE: ${{ vars.RAFFLE_TITLE }}
           DEBUG: ${{ vars.DEBUG }}
+          TOTAL_NUMBERS: ${{ vars.TOTAL_NUMBERS }}
+      - name: Configuração do mapa e atletas
+        run: |
+          node -e "require('fs').writeFileSync('site/config.json', JSON.stringify({workerUrl: process.env.WORKER_URL || '', totalNumbers: Number(process.env.TOTAL_NUMBERS) || null}))"
+          cp data/atletas.json site/atletas.json 2>/dev/null || echo '{"assignments":{}}' > site/atletas.json
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
           TOTAL_NUMBERS: ${{ vars.TOTAL_NUMBERS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4

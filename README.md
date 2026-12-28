@@ -35,3 +35,20 @@ Se o log disser "0 compradores", rode com `DEBUG=1`: ele mostra as chaves e os s
 ## Privacidade
 
 A página é pública e expõe nome + números dos compradores. Vale informar isso no regulamento da rifa (LGPD), ou trocar a exibição por iniciais / nome parcial se preferir.
+
+## Mapa de números com atletas (`mapa.html`)
+
+Mostra todos os números da rifa; nos **vendidos** qualquer pessoa pode selecionar vários e atribuir o atleta responsável — o número passa a mostrar as iniciais do atleta.
+
+- As atribuições ficam em `data/atletas.json` neste repositório (cada alteração vira um commit, então dá para ver o histórico e desfazer).
+- A página não grava direto no GitHub: ela chama um **Cloudflare Worker** (`worker/worker.js`) que guarda o token do GitHub em segredo e só aceita números vendidos.
+
+### Configuração
+1. Token do GitHub: Settings → Developer settings → Fine-grained tokens → acesso só a `fredsoaresr/rifa`, permissão **Contents: Read and write**.
+2. Cloudflare → Workers & Pages → Create → Worker → Deploy → **Edit code**: cole `worker/worker.js` → Deploy.
+3. No Worker → Settings → Variables and Secrets:
+   - `GH_TOKEN` (Secret) = token do passo 1
+   - `GH_REPO` = `fredsoaresr/rifa`
+   - `DATA_URL` = `https://fredsoaresr.github.io/rifa/data.json`
+   - `ALLOWED_ORIGIN` = `https://fredsoaresr.github.io`
+4. No GitHub, variável de Actions `WORKER_URL` = endereço do Worker (ex.: `https://rifa-atletas.SEU-USUARIO.workers.dev`) e rode o workflow.
