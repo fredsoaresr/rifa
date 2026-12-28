@@ -43,6 +43,7 @@ Mostra todos os números da rifa; nos **vendidos** qualquer pessoa pode selecion
 - As atribuições ficam em `data/atletas.json` neste repositório (cada alteração vira um commit, então dá para ver o histórico e desfazer).
 - A página não grava direto no GitHub: ela chama um **Cloudflare Worker** (`worker/worker.js`) que guarda o token do GitHub em segredo e só aceita números vendidos.
 - A lista de atletas e a meta de números por atleta (35) ficam em `site/lista.json`; o Worker só aceita nomes dessa lista.
+- As vendas são sincronizadas a cada 15 minutos por um Cron Trigger do Worker (`*/15 * * * *`), que dispara o workflow no GitHub.
 - Número com atleta fica travado: a página não deixa selecionar e o Worker recusa a troca. Para corrigir, edite `data/atletas.json` no GitHub e apague a linha do número.
 
 ### Configuração

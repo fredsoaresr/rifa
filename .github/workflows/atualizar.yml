@@ -3,6 +3,8 @@ name: Atualizar e publicar consulta
 on:
   schedule:
     - cron: '*/5 * * * *'    # a cada 5 minutos
+  repository_dispatch:        # disparado pelo Worker do Cloudflare a cada 15 minutos
+    types: [sincronizar]
   workflow_dispatch:          # botão "Run workflow"
   push:
     branches: [main]

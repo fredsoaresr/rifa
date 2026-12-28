@@ -9,6 +9,7 @@
 //
 // Rotas:
 //   GET  /atletas   → { assignments: { "001": "Nome do Atleta", ... }, updatedAt }
+//   (agendado) a cada 15 min dispara o workflow que sincroniza as vendas da Riffas
 //   POST /atribuir  { numbers: ["001","002"], athlete: "Nome" }  (número que já tem atleta é recusado)
 
 const FILE = 'data/atletas.json';
@@ -102,7 +103,25 @@ async function assign(req, env) {
   return json({ error: 'Muitas alterações ao mesmo tempo, tente de novo' }, env, 409);
 }
 
+// Cron Trigger (*/15 * * * *): repository_dispatch usa a mesma permissão Contents do token
+async function syncSales(env) {
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'rifa-atletas-worker',
+    },
+    body: JSON.stringify({ event_type: 'sincronizar' }),
+  });
+  if (!r.ok) throw new Error(`GitHub ${r.status} ao disparar a sincronização`);
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(syncSales(env));
+  },
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) });
     const { pathname } = new URL(req.url);
